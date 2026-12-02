@@ -15,6 +15,41 @@ Each part of that definition matters:
 
 Some providers also offer server tools, such as Anthropic's web search tool, which run on the provider's side instead of in the application. The model still only requests them. The difference is who carries out the request.
 
+## What Can A Tool Actually Be?
+
+The implementation can be anything the application is able to run. The most common kinds are:
+
+- **A function in the application's own code.** A TypeScript function that calculates a shipping cost or formats a date. Nothing leaves the process.
+- **An API call.** A request to an internal service or a third-party API, such as a payments provider, a weather service, or the company's order service. Most production tools are this kind.
+- **A database query.** A read or write against the application's database, usually wrapped in a function that controls exactly which query can run.
+- **Code execution.** Running code the model wrote, such as a Python script that analyses a spreadsheet, inside a sandbox, an isolated environment where the code cannot touch anything outside it.
+- **File and shell operations.** Reading files, editing files, or running terminal commands. Coding agents are built mostly from tools of this kind.
+- **Another model call.** A tool that hands a task to a second model call or a separate agent and returns its answer, covered with multi-agent patterns in Part 4.
+- **A step in the user interface.** In a browser-based agent, a tool can run on the client, such as reading what the user has selected on the page or showing a form and waiting for the user to fill it in.
+- **A question to a human.** A tool such as `ask_user` whose implementation shows the question to a person and returns their answer.
+
+From the model's side, all of these look identical: a name, a description, and an input schema going in, and a result coming back as text. A tool that calls an API is defined exactly like a tool that adds two numbers:
+
+```ts
+// tools/getWeather.ts
+export const getWeatherTool = {
+  name: "get_weather",
+  description: "Get the current weather for a city. Returns temperature in Celsius and conditions.",
+  input_schema: {
+    type: "object",
+    properties: { city: { type: "string", description: "City name, e.g. 'Mumbai'" } },
+    required: ["city"],
+  },
+};
+export async function getWeather({ city }: { city: string }) {
+  const res = await fetch(`https://api.example-weather.com/current?city=${encodeURIComponent(city)}`);
+  const data = await res.json();
+  return `${data.tempC}°C, ${data.conditions}`;
+}
+```
+
+The first export is the definition, sent to the model. The second is the implementation, which stays in the application and could be swapped for a database lookup or a cached value without the model ever knowing.
+
 ## Where Can A Tool Call Go Wrong?
 
 A tool call passes through four stages, and each can fail in its own way:
